@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createRoom, getRoom, joinRoom, leaveRoom, revealRound, startRound, submitEstimate } from "../controllers/game.controller";
+import { createRoom, finishRoom, getRoom, joinRoom, leaveRoom, revealRound, startRound, submitEstimate } from "../controllers/game.controller";
 import { requireAuth } from "../middleware/auth.middleware";
 import { asyncHandler } from "../utils/async-handler";
 
