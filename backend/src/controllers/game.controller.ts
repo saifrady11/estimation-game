@@ -40,7 +40,7 @@ export async function createRoom(req: Request, res: Response) {
     }
     const code = await createUniqueCode(client);
     const result = await client.query(
-      `insert into public.rooms(code,name,host_id,max_players) values($1,$2,$3,$4) returning id,code,name,host_id as "hostId",status,max_players as "maxPlayers",current_round as "currentRound",created_at as "createdAt"`",
+      `insert into public.rooms(code,name,host_id,max_players) values($1,$2,$3,$4) returning id,code,name,host_id as "hostId",status,max_players as "maxPlayers",current_round as "currentRound",created_at as "createdAt"`,
       [code, parsed.data.name, req.auth!.userId, parsed.data.maxPlayers]
     );
     const room = result.rows[0];
