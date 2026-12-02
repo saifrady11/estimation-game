@@ -1,6 +1,5 @@
-
 import { Request, Response } from "express";
-import argon2 from "argon2";
+import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { pool } from "../config/database";
 import { createToken } from "../utils/token";
@@ -16,10 +15,33 @@ const loginSchema = z.object({
   password: z.string().min(1).max(128),
 });
 
+function derivePassword(password: string, salt: Buffer): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scryptCallback(password, salt, 64, (error, key) => {
+      if (error) reject(error);
+      else resolve(key as Buffer);
+    });
+  });
+}
+
+async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16);
+  const derived = await derivePassword(password, salt);
+  return `scrypt:${salt.toString("hex")}:${derived.toString("hex")}`;
+}
+
+async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const [scheme, saltHex, hashHex] = stored.split(":");
+  if (scheme !== "scrypt" || !saltHex || !hashHex || !/^[0-9a-f]+$/i.test(saltHex) || !/^[0-9a-f]+$/i.test(hashHex)) return false;
+  const expected = Buffer.from(hashHex, "hex");
+  const actual = await derivePassword(password, Buffer.from(saltHex, "hex"));
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
 function setAuthCookie(res: Response, token: string) {
   const production = process.env.NODE_ENV === "production";
   res.cookie("access_token", token, {
-    httpOnly: true, secure: production, sameSite: production ? "none" : "lax",
+    httpOnly: true, secure: production, sameSite: "lax",
     maxAge: 2 * 60 * 60 * 1000, path: "/",
   });
 }
@@ -30,7 +52,7 @@ export async function register(req: Request, res: Response) {
 
   const email = parsed.data.email.toLowerCase();
   const username = parsed.data.username.toLowerCase();
-  const passwordHash = await argon2.hash(parsed.data.password, { type: argon2.argon2id });
+  const passwordHash = await hashPassword(parsed.data.password);
 
   const client = await pool.connect();
   try {
@@ -72,7 +94,7 @@ export async function login(req: Request, res: Response) {
       [parsed.data.email]
     );
     const row = result.rows[0];
-    if (!row || !(await argon2.verify(row.password_hash, parsed.data.password))) {
+    if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) {
       return res.status(401).json({ error: "Email or password is incorrect." });
     }
     const token = await createToken(row.id, row.profile_id);
@@ -102,6 +124,6 @@ export async function me(req: Request, res: Response) {
 }
 
 export function logout(_req: Request, res: Response) {
-  res.clearCookie("access_token", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: process.env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
+  res.clearCookie("access_token", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" });
   return res.json({ message: "Logged out." });
 }

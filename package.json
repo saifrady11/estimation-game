@@ -1,0 +1,12 @@
+{
+  "name": "estimation-game",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=estimation-game-backend && npm run build --workspace=estimation-game-frontend"
+  }
+}
