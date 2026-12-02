@@ -24,6 +24,10 @@ app.get("/api/health", async (_req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/rooms", gameRoutes);
+app.use((error: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error("Unhandled API error:", error);
+  return res.status(500).json({ error: "Internal server error." });
+});
 app.use((_req, res) => res.status(404).json({ error: "Route not found." }));
 
 export default app;
