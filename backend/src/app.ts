@@ -14,8 +14,19 @@ app.use(cookieParser());
 
 app.get("/api/health", async (_req, res) => {
   try {
-    await pool.query("SELECT 1");
-    return res.json({ status: "ok", service: "estimation-game-backend", database: "connected" });
+    const schema = await pool.query(`select
+      to_regclass('public.users') is not null as users,
+      to_regclass('public.player_profiles') is not null as player_profiles,
+      to_regclass('public.rooms') is not null as rooms,
+      to_regclass('public.room_players') is not null as room_players,
+      to_regclass('public.rounds') is not null as rounds,
+      to_regclass('public.estimates') is not null as estimates,
+      to_regclass('public.questions') is not null as questions,
+      to_regclass('public.decks') is not null as decks`);
+    const missing = Object.entries(schema.rows[0]).filter(([, exists]) => !exists).map(([table]) => table);
+    if (missing.length) return res.status(503).json({ status: "error", database: "connected", schema: "incomplete", missing });
+    const questionCount = await pool.query("select count(*)::int as count from public.questions");
+    return res.json({ status: "ok", service: "estimation-game-backend", database: "connected", schema: "ready", questionCount: questionCount.rows[0].count });
   } catch (error) {
     console.error("Health check database connection failed:", error);
     return res.status(503).json({ status: "error", service: "estimation-game-backend", database: "disconnected" });
