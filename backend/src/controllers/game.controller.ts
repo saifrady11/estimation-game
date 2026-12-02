@@ -162,27 +162,32 @@ export async function startRound(req: Request, res: Response) {
 export async function submitEstimate(req: Request, res: Response) {
   const parsed = estimateSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Enter a valid non-negative estimate." });
+  const client = await pool.connect();
   try {
-    const roundResult = await pool.query(
-      `select rd.id,rd.room_id,rd.status from public.rounds rd
-       join public.rooms r on r.id=rd.room_id
+    await client.query("begin");
+    const roundResult = await client.query(
+      `select rd.id,rd.room_id,rd.status from public.rooms r
        join public.room_players rp on rp.room_id=r.id and rp.user_id=$2
-       where r.code=$1 order by rd.round_number desc limit 1`,
+       join public.rounds rd on rd.room_id=r.id
+       where r.code=$1 order by rd.round_number desc limit 1
+       for update of r,rd`,
       [String(req.params.code).toUpperCase(), req.auth!.userId]
     );
     const round = roundResult.rows[0];
-    if (!round) return res.status(404).json({ error: "Room or active round not found." });
-    if (round.status !== "estimating") return res.status(409).json({ error: "This round is not accepting estimates." });
-    await pool.query(
+    if (!round) { await client.query("rollback"); return res.status(404).json({ error: "Room or active round not found." }); }
+    if (round.status !== "estimating") { await client.query("rollback"); return res.status(409).json({ error: "This round is not accepting estimates." }); }
+    await client.query(
       `insert into public.estimates(round_id,room_id,user_id,value) values($1,$2,$3,$4)
        on conflict(round_id,user_id) do update set value=excluded.value,created_at=now()`,
       [round.id, round.room_id, req.auth!.userId, parsed.data.value]
     );
+    await client.query("commit");
     return res.json({ saved: true });
   } catch (error) {
+    await client.query("rollback");
     console.error("Submit estimate failed:", error);
     return res.status(500).json({ error: "Could not save your estimate." });
-  }
+  } finally { client.release(); }
 }
 
 export async function revealRound(req: Request, res: Response) {
