@@ -41,7 +41,7 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
 function setAuthCookie(res: Response, token: string) {
   const production = process.env.NODE_ENV === "production";
   res.cookie("access_token", token, {
-    httpOnly: true, secure: production, sameSite: production ? "none" : "lax",
+    httpOnly: true, secure: production, sameSite: "lax",
     maxAge: 2 * 60 * 60 * 1000, path: "/",
   });
 }
@@ -124,6 +124,6 @@ export async function me(req: Request, res: Response) {
 }
 
 export function logout(_req: Request, res: Response) {
-  res.clearCookie("access_token", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: process.env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
+  res.clearCookie("access_token", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" });
   return res.json({ message: "Logged out." });
 }
