@@ -223,3 +223,31 @@ export async function revealRound(req: Request, res: Response) {
     return res.status(500).json({ error: "Could not reveal this round." });
   } finally { client.release(); }
 }
+
+export async function leaveRoom(req: Request, res: Response) {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const result = await client.query("select id,host_id,status from public.rooms where code=$1 for update", [String(req.params.code).toUpperCase()]);
+    const room = result.rows[0];
+    if (!room) { await client.query("rollback"); return res.status(404).json({ error: "Room not found." }); }
+    const membership = await client.query("select id from public.room_players where room_id=$1 and user_id=$2", [room.id, req.auth!.userId]);
+    if (!membership.rowCount) { await client.query("rollback"); return res.status(404).json({ error: "You are not in this room." }); }
+    if (room.host_id === req.auth!.userId) {
+      const nextHost = await client.query("select user_id from public.room_players where room_id=$1 and user_id<>$2 order by joined_at limit 1", [room.id, req.auth!.userId]);
+      if (!nextHost.rows[0] || room.status === "lobby") {
+        await client.query("delete from public.rooms where id=$1", [room.id]);
+        await client.query("commit");
+        return res.json({ left: true, roomClosed: true });
+      }
+      await client.query("update public.rooms set host_id=$2,updated_at=now() where id=$1", [room.id, nextHost.rows[0].user_id]);
+    }
+    await client.query("delete from public.room_players where room_id=$1 and user_id=$2", [room.id, req.auth!.userId]);
+    await client.query("commit");
+    return res.json({ left: true, roomClosed: false });
+  } catch (error) {
+    await client.query("rollback");
+    console.error("Leave room failed:", error);
+    return res.status(500).json({ error: "Could not leave the room." });
+  } finally { client.release(); }
+}
