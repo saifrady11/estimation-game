@@ -7,6 +7,6 @@
     "backend"
   ],
   "scripts": {
-    "build": "npm run build --workspace=estimation-game-frontend"
+    "build": "npm run build --workspace=estimation-game-backend && npm run build --workspace=estimation-game-frontend"
   }
 }
