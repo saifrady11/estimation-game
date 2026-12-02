@@ -251,3 +251,22 @@ export async function leaveRoom(req: Request, res: Response) {
     return res.status(500).json({ error: "Could not leave the room." });
   } finally { client.release(); }
 }
+
+export async function finishRoom(req: Request, res: Response) {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const result = await client.query("select id,host_id,status from public.rooms where code=$1 for update", [String(req.params.code).toUpperCase()]);
+    const room = result.rows[0];
+    if (!room) { await client.query("rollback"); return res.status(404).json({ error: "Room not found." }); }
+    if (room.host_id !== req.auth!.userId) { await client.query("rollback"); return res.status(403).json({ error: "Only the host can finish the game." }); }
+    if (!["lobby","revealed"].includes(room.status)) { await client.query("rollback"); return res.status(409).json({ error: "Reveal the current round before finishing the game." }); }
+    await client.query("update public.rooms set status='finished',updated_at=now() where id=$1", [room.id]);
+    await client.query("commit");
+    return res.json({ finished: true });
+  } catch (error) {
+    await client.query("rollback");
+    console.error("Finish room failed:", error);
+    return res.status(500).json({ error: "Could not finish this game." });
+  } finally { client.release(); }
+}
