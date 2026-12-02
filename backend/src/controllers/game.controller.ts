@@ -98,7 +98,7 @@ export async function getRoom(req: Request, res: Response) {
     const room = result.rows[0];
     if (!room) return res.status(404).json({ error: "Room not found or you are not a member." });
     const players = await roomMembers(room.id);
-    let round = null;
+    let round: any = null;
     if (room.currentRound > 0) {
       const current = await pool.query(
         `select rd.id,rd.round_number as "roundNumber",rd.status,q.prompt,q.unit,
