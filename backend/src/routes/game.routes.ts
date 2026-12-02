@@ -12,4 +12,5 @@ router.delete("/:code/leave", asyncHandler(leaveRoom));
 router.post("/:code/start", asyncHandler(startRound));
 router.post("/:code/estimate", asyncHandler(submitEstimate));
 router.post("/:code/reveal", asyncHandler(revealRound));
+router.post("/:code/finish", asyncHandler(finishRoom));
 export default router;
