@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.routes";
+import gameRoutes from "./routes/game.routes";
 import { pool } from "./config/database";
 
 const app = express();
@@ -22,6 +23,7 @@ app.get("/api/health", async (_req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/rooms", gameRoutes);
 app.use((_req, res) => res.status(404).json({ error: "Route not found." }));
 
 export default app;
