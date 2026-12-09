@@ -21,7 +21,23 @@ export default function App() {
  async function authSubmit(e:React.FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setError("");const fd=new FormData(e.currentTarget);const body=mode==="register"?{email:fd.get("email"),username:fd.get("username"),password:fd.get("password"),displayName:fd.get("displayName")}:{email:fd.get("email"),password:fd.get("password")};try{const r=await api.post("/auth/"+mode,body);setUser(r.data.user);setScreen("lobby");}catch(err:any){setError(err.response?.data?.error||"Could not authenticate.");}finally{setBusy(false);}}
  async function leaveRoom(){setRoomBusy(true);setNotice("");try{if(roomCode)await api.delete("/rooms/"+encodeURIComponent(roomCode)+"/leave");setRoom(null);setPlayers([]);setRound(null);setRoomCode("");setScreen("lobby");}catch(e:any){setNotice(e.response?.data?.error||"Could not leave the room.");}finally{setRoomBusy(false);}}
  async function logout(){try{await api.post("/auth/logout");}finally{setUser(null);setScreen("auth");setRoom(null);setRound(null);setPlayers([]);setRoomCode("");}}
- async function createRoom(){setRoomBusy(true);setNotice("");try{const r=await api.post("/rooms",{name:roomName,maxPlayers:6});setRoomCode(r.data.room.code);setRoom(r.data.room);setPlayers(r.data.players||[]);setRound(null);setScreen("game");}catch(e:any){setNotice(e.response?.data?.error||"Could not create room.");}finally{setRoomBusy(false);}}
+ async function createRoom(){
+  setRoomBusy(true);setNotice("");
+  try{
+   const created=await api.post("/rooms",{name:roomName.trim(),maxPlayers:6});
+   const code=created.data.room.code;
+   setRoomCode(code);setRoom(created.data.room);setPlayers(created.data.players||[]);setRound(null);setScreen("game");
+   try{
+    await api.post("/rooms/"+encodeURIComponent(code)+"/start");
+    const current=await api.get("/rooms/"+encodeURIComponent(code));
+    setRoom(current.data.room);setPlayers(current.data.players||[]);setRound(current.data.round||null);
+    setNotice("Room created. Your first round has started — share the room code with your friends.");
+   }catch(startError:any){
+    setNotice(startError.response?.data?.error||"Room created, but the first round could not start. The host can try Start game.");
+   }
+  }catch(e:any){setNotice(e.response?.data?.error||"Could not create room. Check your connection and try again.");}
+  finally{setRoomBusy(false);}
+ }
  async function joinRoom(){setRoomBusy(true);setNotice("");try{const r=await api.post("/rooms/join",{code:roomCode});setRoomCode(r.data.room.code);setRoom(r.data.room);setPlayers(r.data.players||[]);setScreen("game");}catch(e:any){setNotice(e.response?.data?.error||"Could not join room.");}finally{setRoomBusy(false);}}
  async function startRound(){setRoomBusy(true);setNotice("");try{await api.post("/rooms/"+encodeURIComponent(roomCode)+"/start");await refreshRoom(roomCode);}catch(e:any){setNotice(e.response?.data?.error||"Could not start round.");}finally{setRoomBusy(false);}}
  async function submitEstimate(e:React.FormEvent<HTMLFormElement>){e.preventDefault();if(estimate.trim()===""||!Number.isFinite(Number(estimate))||Number(estimate)<0){setNotice("Enter a valid non-negative estimate.");return;}setRoomBusy(true);setNotice("");try{await api.post("/rooms/"+encodeURIComponent(roomCode)+"/estimate",{value:Number(estimate)});setEstimate("");await refreshRoom(roomCode);setNotice("Your estimate has been saved.");}catch(e:any){setNotice(e.response?.data?.error||"Could not save estimate.");}finally{setRoomBusy(false);}}
