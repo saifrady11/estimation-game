@@ -69,7 +69,7 @@ export async function joinRoom(req: Request, res: Response) {
     if (!room) { await client.query("rollback"); return res.status(404).json({ error: "Room not found. Check the code and try again." }); }
     const existing = await client.query("select id from public.room_players where room_id=$1 and user_id=$2", [room.id, req.auth!.userId]);
     if (!existing.rowCount) {
-      if (room.status !== "lobby") { await client.query("rollback"); return res.status(409).json({ error: "This game has already started." }); }
+      if (!["lobby", "estimating"].includes(room.status)) { await client.query("rollback"); return res.status(409).json({ error: "This game has progressed past the join window." }); }
       const count = await client.query("select count(*)::int as count from public.room_players where room_id=$1", [room.id]);
       if (count.rows[0].count >= room.maxPlayers) { await client.query("rollback"); return res.status(409).json({ error: "This room is full." }); }
       const profile = await client.query("select display_name from public.player_profiles where user_id=$1", [req.auth!.userId]);
