@@ -8,7 +8,21 @@ import { pool } from "./config/database";
 
 const app = express();
 app.use(helmet());
-app.use(cors({ origin: process.env.FRONTEND_URL || "http://localhost:5173", credentials: true }));
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    const localOrigins = new Set(["http://localhost:5173", "http://127.0.0.1:5173"]);
+    let allowed = localOrigins.has(origin) || origin === process.env.FRONTEND_URL;
+    try {
+      const parsedOrigin = new URL(origin);
+      const host = parsedOrigin.host.toLowerCase();
+      allowed = allowed || host === (process.env.VERCEL_URL || "").toLowerCase();
+      allowed = allowed || parsedOrigin.hostname.endsWith(".vercel.app");
+    } catch { /* Invalid origins are rejected below. */ }
+    return callback(allowed ? null : new Error("Origin not allowed by CORS."), allowed);
+  },
+  credentials: true
+}));
 app.use(express.json({ limit: "20kb" }));
 app.use(cookieParser());
 
